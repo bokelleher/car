@@ -15,7 +15,7 @@ function car_render_attendance_report_detail($atts) {
     }
 
     $user = wp_get_current_user();
-    $allowed_roles = ['district_admin', 'church_admin', 'church_viewer'];
+    $allowed_roles = ['district_admin', 'district_church_admin', 'church_admin', 'church_viewer'];
     if (!array_intersect($allowed_roles, $user->roles)) {
         return '<p>You do not have permission to view this report.</p>';
     }

@@ -1,441 +1,304 @@
 <?php
 /**
- * Church Event Submission Form
- * Front-end form for Church Admins to submit events
- * Add to: church-attendance-reports/includes/church-event-form.php
+ * CAR Church Event Submission Form Shortcode
+ *
+ * Shortcode: [church_event_form]
+ *
+ * Creates MEC events directly (post + meta + taxonomy + mec_dates occurrences)
+ * to avoid MEC REST nonce / permissions issues and the Jan 1, 1970 date problem.
+ *
+ * @version 1.0.15
+ * @date 2026-02-13
  */
 
-class CAR_Church_Event_Form {
-    
+if (!defined('ABSPATH')) exit;
+
+if (!class_exists('CAR_Church_Event_Form_Shortcode', false)) {
+
+class CAR_Church_Event_Form_Shortcode {
+
+    const VERSION = '1.0.15';
+
     public function __construct() {
-        add_shortcode('church_event_form', [$this, 'render_event_form']);
-        add_action('wp_enqueue_scripts', [$this, 'enqueue_assets']);
-        add_action('init', [$this, 'handle_event_submission']);
+        add_shortcode('church_event_form', [$this, 'render']);
+        add_action('init', [$this, 'handle_submit'], 20);
     }
-    
-    /**
-     * Enqueue form assets
-     */
-    public function enqueue_assets() {
-        if (is_page() && has_shortcode(get_post()->post_content, 'church_event_form')) {
-            wp_enqueue_style('jquery-ui', 'https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css');
-            wp_enqueue_script('jquery-ui-datepicker');
-            wp_enqueue_script('jquery-ui-timepicker', 'https://cdnjs.cloudflare.com/ajax/libs/jquery-timepicker/1.13.18/jquery.timepicker.min.js', ['jquery'], '1.13.18', true);
-            wp_enqueue_style('jquery-timepicker', 'https://cdnjs.cloudflare.com/ajax/libs/jquery-timepicker/1.13.18/jquery.timepicker.min.css');
-        }
-    }
-    
-    /**
-     * Render the event form
-     */
-    public function render_event_form() {
+
+    public function render($atts = []) {
         if (!is_user_logged_in()) {
-            return '<p>Please log in to submit events.</p>';
+            return '<div class="etndi-error">Please log in to submit an event.</div>';
         }
-        
-        $user = wp_get_current_user();
-        $allowed_roles = ['church_admin', 'administrator', 'district_admin'];
-        
-        if (!array_intersect($allowed_roles, $user->roles)) {
-            return '<p>You do not have permission to submit events.</p>';
+
+        $user_id = get_current_user_id();
+
+        // Only allow your intended roles (adjust as needed)
+        if (!$this->user_can_submit($user_id)) {
+            return '<div class="etndi-error">You do not have permission to submit events.</div>';
         }
-        
-        // Get user's church
-        $church_id = get_user_meta($user->ID, 'assigned_church', true);
-        if (!$church_id && !current_user_can('administrator')) {
-            return '<p>No church assigned to your account. Please contact the district administrator.</p>';
+
+        // Basic nonce
+        $nonce = wp_create_nonce('car_church_event_form');
+
+        // Pull church assignment (adjust meta key to match your site)
+        $church_id = get_user_meta($user_id, 'assigned_church', true);
+
+        // MEC category + location can be hard-coded defaults or user-selectable
+        // Keep your known working IDs as defaults:
+        $default_category_id = 224; // "Local"
+        $default_location_id = 191; // Cookeville (example)
+
+        $msg = '';
+        if (!empty($_GET['car_event_msg'])) {
+            $msg = sanitize_text_field($_GET['car_event_msg']);
         }
-        
-        $church = get_term($church_id, 'church');
-        $venue_id = get_term_meta($church_id, 'mec_venue_id', true);
-        
-        // Check if MEC is active
-        if (!class_exists('MEC')) {
-            return '<p>Event system is not currently available.</p>';
-        }
-        
-        // Display success/error messages
-        if (isset($_GET['event_submitted'])) {
-            echo '<div class="notice notice-success" style="background: #d4edda; color: #155724; padding: 12px; border-radius: 4px; margin-bottom: 20px;">';
-            echo '<strong>Success!</strong> Your event has been submitted and will appear on the calendar shortly.';
-            echo '</div>';
-        }
-        
+
         ob_start();
         ?>
-        <div class="car-event-form-container">
-            <h2>Submit Church Event</h2>
-            <?php if ($church): ?>
-            <p class="church-notice">Submitting event for: <strong><?php echo esc_html($church->name); ?></strong></p>
+        <div class="etndi-events-wrapper">
+            <h2 class="etndi-events-title">Submit Church Event</h2>
+
+            <?php if ($msg === 'success'): ?>
+                <div class="etndi-no-results" style="border-left-color:#2c5282;">Event submitted successfully.</div>
+            <?php elseif ($msg === 'error'): ?>
+                <div class="etndi-error">There was an error submitting your event. Check the logs.</div>
             <?php endif; ?>
-            
-            <form method="post" action="" class="car-event-form" enctype="multipart/form-data">
-                <?php wp_nonce_field('car_submit_event', 'car_event_nonce'); ?>
-                <input type="hidden" name="car_venue_id" value="<?php echo esc_attr($venue_id); ?>">
-                <input type="hidden" name="car_church_id" value="<?php echo esc_attr($church_id); ?>">
-                
-                <div class="form-group">
-                    <label for="event_title">Event Title <span class="required">*</span></label>
-                    <input type="text" name="event_title" id="event_title" required 
-                           placeholder="e.g., Sunday Worship Service, Youth Night, Prayer Meeting">
+
+            <form method="post" class="etndi-filter-form" style="grid-template-columns: 1fr;">
+                <input type="hidden" name="car_event_nonce" value="<?php echo esc_attr($nonce); ?>">
+                <input type="hidden" name="car_submit_event" value="1">
+
+                <div class="etndi-filter-group">
+                    <label for="event_title">Title</label>
+                    <input type="text" id="event_title" name="event_title" required>
                 </div>
-                
-                <div class="form-row">
-                    <div class="form-group half">
-                        <label for="event_date">Event Date <span class="required">*</span></label>
-                        <input type="text" name="event_date" id="event_date" required 
-                               placeholder="Select date" autocomplete="off">
-                    </div>
-                    
-                    <div class="form-group half">
-                        <label for="recurring">Recurring Event?</label>
-                        <select name="recurring" id="recurring">
-                            <option value="no">No - One Time Event</option>
-                            <option value="weekly">Weekly</option>
-                            <option value="monthly">Monthly</option>
-                        </select>
-                    </div>
+
+                <div class="etndi-filter-group">
+                    <label for="event_description">Description</label>
+                    <?php
+                    wp_editor('', 'event_description', [
+                        'textarea_name' => 'event_description',
+                        'media_buttons' => false,
+                        'teeny' => true,
+                        'textarea_rows' => 8,
+                    ]);
+                    ?>
                 </div>
-                
-                <div class="form-row">
-                    <div class="form-group half">
-                        <label for="start_time">Start Time <span class="required">*</span></label>
-                        <input type="text" name="start_time" id="start_time" required 
-                               placeholder="e.g., 10:00 AM" autocomplete="off">
+
+                <div class="etndi-filter-group">
+                    <label for="event_date">Date</label>
+                    <input type="date" id="event_date" name="event_date" required>
+                </div>
+
+                <div class="etndi-filter-group" style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                    <div>
+                        <label for="start_time">Start Time</label>
+                        <input type="time" id="start_time" name="start_time" required>
                     </div>
-                    
-                    <div class="form-group half">
-                        <label for="end_time">End Time <span class="required">*</span></label>
-                        <input type="text" name="end_time" id="end_time" required 
-                               placeholder="e.g., 11:30 AM" autocomplete="off">
+                    <div>
+                        <label for="end_time">End Time</label>
+                        <input type="time" id="end_time" name="end_time" required>
                     </div>
                 </div>
-                
-                <div class="form-group">
-                    <label for="event_category">Event Category <span class="required">*</span></label>
-                    <select name="event_category" id="event_category" required>
-                        <option value="">Select Category</option>
-                        <option value="worship">Worship Service</option>
-                        <option value="youth">Youth Event</option>
-                        <option value="children">Children's Ministry</option>
-                        <option value="prayer">Prayer Meeting</option>
-                        <option value="bible-study">Bible Study</option>
-                        <option value="outreach">Outreach/Evangelism</option>
-                        <option value="fellowship">Fellowship Event</option>
-                        <option value="special">Special Event</option>
-                        <option value="conference">Conference/Training</option>
-                        <option value="nmi">NMI (Missions) Event</option>
-                        <option value="nyi">NYI (Youth) Event</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label for="event_description">Event Description</label>
-                    <textarea name="event_description" id="event_description" rows="5" 
-                              placeholder="Provide details about the event..."></textarea>
-                </div>
-                
-                <div class="form-group">
-                    <label for="contact_name">Contact Person</label>
-                    <input type="text" name="contact_name" id="contact_name" 
-                           value="<?php echo esc_attr($user->display_name); ?>">
-                </div>
-                
-                <div class="form-row">
-                    <div class="form-group half">
-                        <label for="contact_email">Contact Email</label>
-                        <input type="email" name="contact_email" id="contact_email" 
-                               value="<?php echo esc_attr($user->user_email); ?>">
+
+                <div class="etndi-filter-group" style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                    <div>
+                        <label for="mec_category_id">Category</label>
+                        <input type="number" id="mec_category_id" name="mec_category_id" value="<?php echo esc_attr($default_category_id); ?>">
+                        <small style="color:#718096;">MEC Category Term ID</small>
                     </div>
-                    
-                    <div class="form-group half">
-                        <label for="contact_phone">Contact Phone</label>
-                        <input type="tel" name="contact_phone" id="contact_phone">
+                    <div>
+                        <label for="mec_location_id">Location</label>
+                        <input type="number" id="mec_location_id" name="mec_location_id" value="<?php echo esc_attr($default_location_id); ?>">
+                        <small style="color:#718096;">MEC Location Term ID</small>
                     </div>
                 </div>
-                
-                <div class="form-group">
-                    <label for="event_image">Event Image (Optional)</label>
-                    <input type="file" name="event_image" id="event_image" accept="image/*">
-                    <small>Upload an image for your event (JPG, PNG, max 2MB)</small>
-                </div>
-                
-                <div class="form-group checkbox">
+
+                <div class="etndi-filter-group">
                     <label>
-                        <input type="checkbox" name="district_wide" value="1">
-                        This is a district-wide event (all churches invited)
+                        <input type="checkbox" name="recurring" value="weekly">
+                        Weekly recurring (for 52 weeks)
                     </label>
                 </div>
-                
-                <div class="form-actions">
-                    <button type="submit" name="submit_event" class="btn-submit">Submit Event</button>
-                    <p class="form-note">* Required fields</p>
+
+                <div class="etndi-filter-actions" style="justify-content:flex-start;">
+                    <button type="submit" class="etndi-btn-primary">Submit Event</button>
                 </div>
             </form>
         </div>
-        
-        <style>
-        .car-event-form-container {
-            max-width: 700px;
-            margin: 0 auto;
-            padding: 30px;
-            background: #fff;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        
-        .car-event-form h2 {
-            color: #007c91;
-            margin-bottom: 10px;
-        }
-        
-        .church-notice {
-            background: #e8f4f6;
-            padding: 10px 15px;
-            border-radius: 5px;
-            margin-bottom: 20px;
-            color: #007c91;
-        }
-        
-        .form-group {
-            margin-bottom: 20px;
-        }
-        
-        .form-row {
-            display: flex;
-            gap: 20px;
-        }
-        
-        .form-group.half {
-            flex: 1;
-        }
-        
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: 600;
-            color: #333;
-        }
-        
-        .form-group .required {
-            color: #dc3545;
-        }
-        
-        .form-group input,
-        .form-group select,
-        .form-group textarea {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            font-size: 16px;
-            transition: border-color 0.3s;
-        }
-        
-        .form-group input:focus,
-        .form-group select:focus,
-        .form-group textarea:focus {
-            outline: none;
-            border-color: #007c91;
-        }
-        
-        .form-group small {
-            display: block;
-            margin-top: 5px;
-            color: #666;
-            font-size: 14px;
-        }
-        
-        .form-group.checkbox label {
-            display: flex;
-            align-items: center;
-            font-weight: normal;
-        }
-        
-        .form-group.checkbox input {
-            width: auto;
-            margin-right: 10px;
-        }
-        
-        .form-actions {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #e0e0e0;
-        }
-        
-        .btn-submit {
-            background: #007c91;
-            color: white;
-            padding: 12px 30px;
-            border: none;
-            border-radius: 5px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.3s;
-        }
-        
-        .btn-submit:hover {
-            background: #005f6b;
-        }
-        
-        .form-note {
-            margin-top: 10px;
-            color: #666;
-            font-size: 14px;
-        }
-        
-        @media (max-width: 768px) {
-            .car-event-form-container {
-                padding: 20px;
-            }
-            
-            .form-row {
-                flex-direction: column;
-                gap: 0;
-            }
-            
-            .form-group.half {
-                width: 100%;
-            }
-        }
-        </style>
-        
-        <script>
-        jQuery(document).ready(function($) {
-            // Date picker
-            $('#event_date').datepicker({
-                dateFormat: 'yy-mm-dd',
-                minDate: 0,
-                changeMonth: true,
-                changeYear: true
-            });
-            
-            // Time pickers
-            $('#start_time, #end_time').timepicker({
-                timeFormat: 'h:i A',
-                interval: 15,
-                minTime: '6:00 AM',
-                maxTime: '11:00 PM',
-                dynamic: false,
-                dropdown: true,
-                scrollbar: true
-            });
-        });
-        </script>
         <?php
         return ob_get_clean();
     }
-    
-    /**
-     * Handle event submission
-     */
-    public function handle_event_submission() {
-        if (!isset($_POST['submit_event']) || !isset($_POST['car_event_nonce'])) {
-            return;
+
+    public function handle_submit() {
+        if (empty($_POST['car_submit_event'])) return;
+
+        if (!is_user_logged_in()) {
+            $this->redirect_with('error');
         }
-        
-        if (!wp_verify_nonce($_POST['car_event_nonce'], 'car_submit_event')) {
-            return;
+
+        $user_id = get_current_user_id();
+        if (!$this->user_can_submit($user_id)) {
+            $this->redirect_with('error');
         }
-        
-        // Validate required fields
-        $required = ['event_title', 'event_date', 'start_time', 'end_time', 'event_category'];
-        foreach ($required as $field) {
-            if (empty($_POST[$field])) {
-                return;
-            }
+
+        if (empty($_POST['car_event_nonce']) || !wp_verify_nonce($_POST['car_event_nonce'], 'car_church_event_form')) {
+            error_log('[CAR_EVENT_FORM] Nonce failed');
+            $this->redirect_with('error');
         }
-        
-        // Create event post
-        $event_data = [
-            'post_title' => sanitize_text_field($_POST['event_title']),
-            'post_content' => sanitize_textarea_field($_POST['event_description']),
+
+        $title = sanitize_text_field($_POST['event_title'] ?? '');
+        $content = wp_kses_post($_POST['event_description'] ?? '');
+        $date = sanitize_text_field($_POST['event_date'] ?? '');
+        $start_time = sanitize_text_field($_POST['start_time'] ?? '');
+        $end_time = sanitize_text_field($_POST['end_time'] ?? '');
+
+        $category_id = intval($_POST['mec_category_id'] ?? 0);
+        $location_id = intval($_POST['mec_location_id'] ?? 0);
+
+        $repeat_weekly = (!empty($_POST['recurring']) && $_POST['recurring'] === 'weekly');
+
+        if (!$title || !$date || !$start_time || !$end_time) {
+            error_log('[CAR_EVENT_FORM] Missing required fields');
+            $this->redirect_with('error');
+        }
+
+        // Build timestamps (site timezone)
+        $tz = wp_timezone();
+        try {
+            $start_dt = new DateTime($date . ' ' . $start_time, $tz);
+            $end_dt   = new DateTime($date . ' ' . $end_time, $tz);
+        } catch (Exception $e) {
+            error_log('[CAR_EVENT_FORM] DateTime parse failed: ' . $e->getMessage());
+            $this->redirect_with('error');
+        }
+
+        $start_ts = $start_dt->getTimestamp();
+        $end_ts   = $end_dt->getTimestamp();
+
+        if ($end_ts <= $start_ts) {
+            error_log('[CAR_EVENT_FORM] End time must be after start time');
+            $this->redirect_with('error');
+        }
+
+        // 1) Create MEC event post
+        $event_id = wp_insert_post([
             'post_type' => 'mec-events',
+            'post_title' => $title,
+            'post_content' => $content,
             'post_status' => 'publish',
-            'post_author' => get_current_user_id()
-        ];
-        
-        $event_id = wp_insert_post($event_data);
-        
-        if ($event_id && !is_wp_error($event_id)) {
-            // Assign venue
-            if (!empty($_POST['car_venue_id'])) {
-                wp_set_object_terms($event_id, intval($_POST['car_venue_id']), 'mec_location');
-            }
-            
-            // Set event meta for MEC
-            $event_date = sanitize_text_field($_POST['event_date']);
-            $start_time = sanitize_text_field($_POST['start_time']);
-            $end_time = sanitize_text_field($_POST['end_time']);
-            
-            // Convert times to MEC format
-            $start_datetime = $event_date . ' ' . date('H:i:s', strtotime($start_time));
-            $end_datetime = $event_date . ' ' . date('H:i:s', strtotime($end_time));
-            
-            // MEC meta structure
-            $mec_data = [
-                'start' => [
-                    'date' => $event_date,
-                    'hour' => date('g', strtotime($start_time)),
-                    'minutes' => date('i', strtotime($start_time)),
-                    'ampm' => date('A', strtotime($start_time))
-                ],
-                'end' => [
-                    'date' => $event_date,
-                    'hour' => date('g', strtotime($end_time)),
-                    'minutes' => date('i', strtotime($end_time)),
-                    'ampm' => date('A', strtotime($end_time))
-                ],
-                'location_id' => $_POST['car_venue_id'] ?? '',
-                'organizer_id' => '',
-                'repeat' => [
-                    'type' => $_POST['recurring'] === 'weekly' ? 'weekly' : ($_POST['recurring'] === 'monthly' ? 'monthly' : ''),
-                    'interval' => 1,
-                    'end' => 'never'
-                ]
-            ];
-            
-            update_post_meta($event_id, 'mec', $mec_data);
-            update_post_meta($event_id, 'mec_start_date', $event_date);
-            update_post_meta($event_id, 'mec_end_date', $event_date);
-            update_post_meta($event_id, 'mec_start_time_hour', date('g', strtotime($start_time)));
-            update_post_meta($event_id, 'mec_start_time_minutes', date('i', strtotime($start_time)));
-            update_post_meta($event_id, 'mec_start_time_ampm', strtoupper(date('a', strtotime($start_time))));
-            update_post_meta($event_id, 'mec_end_time_hour', date('g', strtotime($end_time)));
-            update_post_meta($event_id, 'mec_end_time_minutes', date('i', strtotime($end_time)));
-            update_post_meta($event_id, 'mec_end_time_ampm', strtoupper(date('a', strtotime($end_time))));
-            
-            // Handle image upload
-            if (!empty($_FILES['event_image']['name'])) {
-                require_once(ABSPATH . 'wp-admin/includes/file.php');
-                require_once(ABSPATH . 'wp-admin/includes/image.php');
-                
-                $uploaded_file = $_FILES['event_image'];
-                $upload_overrides = ['test_form' => false];
-                $movefile = wp_handle_upload($uploaded_file, $upload_overrides);
-                
-                if ($movefile && !isset($movefile['error'])) {
-                    $attachment = [
-                        'post_mime_type' => $movefile['type'],
-                        'post_title' => sanitize_file_name($uploaded_file['name']),
-                        'post_content' => '',
-                        'post_status' => 'inherit'
-                    ];
-                    
-                    $attach_id = wp_insert_attachment($attachment, $movefile['file'], $event_id);
-                    $attach_data = wp_generate_attachment_metadata($attach_id, $movefile['file']);
-                    wp_update_attachment_metadata($attach_id, $attach_data);
-                    set_post_thumbnail($event_id, $attach_id);
-                }
-            }
-            
-            // Redirect with success message
-            wp_redirect(add_query_arg('event_submitted', 'true', wp_get_referer()));
-            exit;
+            'post_author' => $user_id,
+        ], true);
+
+        if (is_wp_error($event_id) || !$event_id) {
+            error_log('[CAR_EVENT_FORM] wp_insert_post failed: ' . (is_wp_error($event_id) ? $event_id->get_error_message() : 'unknown'));
+            $this->redirect_with('error');
         }
+
+        // 2) Set MEC category + location taxonomies if provided
+        if ($category_id > 0 && taxonomy_exists('mec_category')) {
+            wp_set_object_terms($event_id, [$category_id], 'mec_category', false);
+        }
+
+        if ($location_id > 0 && taxonomy_exists('mec_location')) {
+            wp_set_object_terms($event_id, [$location_id], 'mec_location', false);
+            update_post_meta($event_id, 'mec_location_id', $location_id);
+        }
+
+        // 3) Set MEC meta dates to avoid 1970 issue
+        // Core meta used by MEC in list/admin views
+        update_post_meta($event_id, 'mec_start_date', $start_dt->format('Y-m-d'));
+        update_post_meta($event_id, 'mec_start_datetime', $start_dt->format('Y-m-d H:i:s'));
+        update_post_meta($event_id, 'mec_end_datetime', $end_dt->format('Y-m-d H:i:s'));
+
+        // Time pieces some skins use
+        update_post_meta($event_id, 'mec_start_time_hour', $start_dt->format('g'));
+        update_post_meta($event_id, 'mec_start_time_minutes', $start_dt->format('i'));
+        update_post_meta($event_id, 'mec_start_time_ampm', $start_dt->format('A'));
+
+        update_post_meta($event_id, 'mec_end_time_hour', $end_dt->format('g'));
+        update_post_meta($event_id, 'mec_end_time_minutes', $end_dt->format('i'));
+        update_post_meta($event_id, 'mec_end_time_ampm', $end_dt->format('A'));
+
+        // Repeat status
+        update_post_meta($event_id, 'mec_repeat_status', $repeat_weekly ? 1 : 0);
+        update_post_meta($event_id, 'mec_repeat_type', $repeat_weekly ? 'weekly' : '');
+        update_post_meta($event_id, 'mec_repeat_interval', $repeat_weekly ? 7 : 1);
+
+        // mec_date array (MEC reads this in places)
+        $mec_date = [
+            'start' => ['date' => $start_dt->format('Y-m-d'), 'hour' => $start_dt->format('g'), 'minutes' => $start_dt->format('i'), 'ampm' => $start_dt->format('A')],
+            'end'   => ['date' => $end_dt->format('Y-m-d'),   'hour' => $end_dt->format('g'),   'minutes' => $end_dt->format('i'),   'ampm' => $end_dt->format('A')],
+            'repeat'=> ['status' => $repeat_weekly ? 1 : 0, 'type' => $repeat_weekly ? 'weekly' : '', 'interval' => $repeat_weekly ? 7 : 1, 'end' => 'never'],
+            'allday'=> 0,
+        ];
+        update_post_meta($event_id, 'mec_date', $mec_date);
+
+        // 4) Insert occurrences into mec_dates table (this is what makes MEC calendars behave)
+        $this->insert_mec_dates($event_id, $start_dt, $end_dt, $repeat_weekly ? 52 : 1);
+
+        error_log('[CAR_EVENT_FORM] Event created OK: ' . $event_id);
+        $this->redirect_with('success');
+    }
+
+    private function insert_mec_dates($event_id, DateTime $start_dt, DateTime $end_dt, $count) {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'mec_dates';
+        $exists = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table));
+        if ($exists !== $table) {
+            error_log('[CAR_EVENT_FORM] mec_dates table not found: ' . $table);
+            return;
+        }
+
+        // clear any existing rows (safety)
+        $wpdb->delete($table, ['post_id' => $event_id], ['%d']);
+
+        for ($i = 0; $i < $count; $i++) {
+            $s = clone $start_dt;
+            $e = clone $end_dt;
+
+            if ($i > 0) {
+                // weekly step
+                $s->modify('+' . $i . ' week');
+                $e->modify('+' . $i . ' week');
+            }
+
+            $data = [
+                'post_id' => (int)$event_id,
+                'dstart'  => $s->format('Y-m-d'),
+                'dend'    => $e->format('Y-m-d'),
+                'tstart'  => (int)$s->getTimestamp(),
+                'tend'    => (int)$e->getTimestamp(),
+                'status'  => 'publish',
+                'public'  => 1,
+            ];
+
+            $wpdb->insert($table, $data, ['%d','%s','%s','%d','%d','%s','%d']);
+        }
+    }
+
+    private function redirect_with($msg) {
+        $url = remove_query_arg(['car_event_msg']);
+        $url = add_query_arg('car_event_msg', $msg, $url);
+        wp_safe_redirect($url);
+        exit;
+    }
+
+    private function user_can_submit($user_id) {
+        $u = get_userdata($user_id);
+        if (!$u) return false;
+
+        // Adjust to match your actual roles:
+        $allowed = ['district_admin', 'church_admin', 'church_reporter'];
+        foreach ($allowed as $r) {
+            if (in_array($r, (array)$u->roles, true)) return true;
+        }
+        return false;
     }
 }
 
-// Initialize the event form
-new CAR_Church_Event_Form();
+} // class exists guard
+
+if (class_exists('CAR_Church_Event_Form_Shortcode')) {
+    new CAR_Church_Event_Form_Shortcode();
+}

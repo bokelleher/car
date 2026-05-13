@@ -5,7 +5,7 @@ add_action('edit_user_profile', 'car_show_church_selector');
 
 function car_show_church_selector($user) {
     $current_user = wp_get_current_user();
-    $is_district_or_super_admin = current_user_can('manage_options') || in_array('district_admin', (array) $current_user->roles);
+    $is_district_or_super_admin = current_user_can('manage_options') || in_array('district_admin', (array) $current_user->roles) || in_array('district_church_admin', (array) $current_user->roles);
 
     if (!$is_district_or_super_admin) return;
 
@@ -39,7 +39,7 @@ add_action('edit_user_profile_update', 'car_save_church_selector');
 
 function car_save_church_selector($user_id) {
     $current_user = wp_get_current_user();
-    $can_assign = current_user_can('manage_options') || in_array('district_admin', (array) $current_user->roles);
+    $can_assign = current_user_can('manage_options') || in_array('district_admin', (array) $current_user->roles) || in_array('district_church_admin', (array) $current_user->roles);
 
     if (!$can_assign || !current_user_can('edit_user', $user_id)) return;
 
@@ -55,10 +55,11 @@ function car_render_affiliated_users_by_church() {
     $churches = get_terms(['taxonomy' => 'church', 'hide_empty' => false]);
     $roles = [
         '' => 'All Roles',
-        'church_admin' => 'Church Admin',
-        'church_reporter' => 'Church Reporter',
-        'church_viewer' => 'Church Viewer',
-        'district_admin' => 'District Admin'
+        'church_admin'          => 'Church Admin',
+        'church_reporter'       => 'Church Reporter',
+        'church_viewer'         => 'Church Viewer',
+        'district_admin'        => 'District Admin',
+        'district_church_admin' => 'District Church Admin',
     ];
 
     echo '<div class="wrap"><h1>Users by Church</h1>';

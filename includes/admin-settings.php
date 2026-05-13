@@ -46,9 +46,6 @@ function car_register_settings() {
     // Google Maps API key for Church Finder
     register_setting('car_settings_group', 'car_google_maps_api_key');
 
-    // ClearStream API key for SMS reminders
-    register_setting('car_settings_group', 'car_clearstream_api_key');
-
     add_settings_section('car_main_section', '', null, 'car_attendance_settings');
 
     add_settings_field(
@@ -75,15 +72,6 @@ function car_register_settings() {
         'car_attendance_settings',
         'car_main_section'
     );
-
-    // Add a field for the ClearStream API key used for SMS reminders
-    add_settings_field(
-        'car_clearstream_api_key',
-        'SMS API Key',
-        'car_clearstream_api_key_callback',
-        'car_attendance_settings',
-        'car_main_section'
-    );
 }
 add_action('admin_init', 'car_register_settings');
 
@@ -107,15 +95,4 @@ function car_google_maps_api_key_callback() {
     $value = esc_attr(get_option('car_google_maps_api_key', ''));
     echo '<input type="text" name="car_google_maps_api_key" id="car_google_maps_api_key" value="' . $value . '" class="regular-text" />';
     echo '<p class="description">Enter your Google Maps JavaScript API key. This is required for the Church Finder map to load properly.</p>';
-}
-
-/**
- * Display the SMS API key input field.
- *
- * Allows administrators to enter the API key used for sending reminder texts via the SMS service.
- */
-function car_clearstream_api_key_callback() {
-    $value = esc_attr(get_option('car_clearstream_api_key', ''));
-    echo '<input type="text" name="car_clearstream_api_key" id="car_clearstream_api_key" value="' . $value . '" class="regular-text" />';
-    echo '<p class="description">Enter the API key used for sending attendance reminder texts. Leave blank to disable reminders.</p>';
 }

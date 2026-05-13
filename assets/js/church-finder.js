@@ -2,6 +2,7 @@
 
 let map;
 let markers = [];
+let displayedChurches = [];
 let infoWindow;
 let churchData = [];
 let userLocation = null;
@@ -59,6 +60,7 @@ function loadChurches() {
 }
 
 function displayChurches(churches) {
+    displayedChurches = churches;
     clearMarkers();
     
     const bounds = new google.maps.LatLngBounds();
@@ -144,7 +146,7 @@ function updateChurchList(churches) {
 }
 
 function centerOnChurch(index) {
-    const church = churchData[index];
+    const church = displayedChurches[index];
     const position = {
         lat: church.latitude,
         lng: church.longitude

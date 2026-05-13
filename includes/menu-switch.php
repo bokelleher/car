@@ -18,6 +18,9 @@ function car_dynamic_menu_by_role($args) {
             case 'district_admin':
                 $args['menu'] = 'District Admin Menu';
                 break;
+            case 'district_church_admin':
+                $args['menu'] = 'District Church Admin Menu';
+                break;
             case 'church_admin':
                 $args['menu'] = 'Church Admin Menu';
                 break;

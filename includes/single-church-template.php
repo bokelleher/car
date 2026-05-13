@@ -36,9 +36,9 @@ class CAR_Single_Church_Template {
         if (is_tax('church')) {
             wp_enqueue_style(
                 'car-single-church',
-                plugin_dir_url(__FILE__) . '../assets/css/single-church.css',
+                CAR_PLUGIN_URL . 'assets/css/single-church.css',
                 [],
-                '1.0.0'
+                CAR_PLUGIN_VERSION
             );
         }
     }

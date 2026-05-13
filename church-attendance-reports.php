@@ -1,9 +1,14 @@
 <?php
 /**
- * Plugin Name: Church Attendance Reports
- * Description: Manages church attendance reports with role-based access control.
- * Version: 1.3.6
- * Author: Bo Kelleher
+ * Plugin Name:  Church Attendance Reports
+ * Description:  Manages church attendance reports with role-based access control. Developed for the East Tennessee Nazarene District.
+ * Version:      1.4.0
+ * Author:       Bo Kelleher
+ * Author URI:   https://github.com/bokelleher/car
+ * Plugin URI:   https://github.com/bokelleher/car
+ * Update URI:   https://github.com/bokelleher/car
+ * Requires PHP: 8.0
+ * Requires WP:  6.0
  */
 
 if (!defined('ABSPATH')) exit;
@@ -11,14 +16,15 @@ if (!defined('ABSPATH')) exit;
 define('CHURCH_ATTENDANCE_PLUGIN_FILE', __FILE__);
 define('CAR_PLUGIN_BASENAME', plugin_basename(__FILE__));
 
-// Define the SMS API key constant.  To avoid shipping a secret key in the
-// plugin, this constant is left blank. Administrators should enter
-// their API key via the Attendance Reports settings page. The key is
-// retrieved from the `car_clearstream_api_key` option defined in
-// `clearstream-reminders.php`. If `car_clearstream_api_key` is empty,
-// reminders will be disabled.
-if (!defined('CAR_CLEARSTREAM_API_KEY')) {
-    define('CAR_CLEARSTREAM_API_KEY', '');
+// Define plugin directory and URL constants for dynamic asset loading
+if (!defined('CAR_PLUGIN_DIR')) {
+    define('CAR_PLUGIN_DIR', plugin_dir_path(__FILE__));
+}
+if (!defined('CAR_PLUGIN_URL')) {
+    define('CAR_PLUGIN_URL', plugin_dir_url(__FILE__));
+}
+if (!defined('CAR_PLUGIN_VERSION')) {
+    define('CAR_PLUGIN_VERSION', '1.4.0');
 }
 
 // Load modular plugin files
@@ -29,6 +35,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/user-meta.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin-settings.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-form.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin-user-church-list.php';
+require_once plugin_dir_path(__FILE__) . 'includes/admin-user-roster.php';
 require_once plugin_dir_path(__FILE__) . 'includes/report-meta.php';
 require_once plugin_dir_path(__FILE__) . 'includes/admin-columns.php';
 require_once plugin_dir_path(__FILE__) . 'includes/meta-display-box.php';
@@ -37,8 +44,6 @@ require_once plugin_dir_path(__FILE__) . 'includes/shortcode-district-report.php
 require_once plugin_dir_path(__FILE__) . 'includes/access-control.php';
 require_once plugin_dir_path(__FILE__) . 'includes/menu-switch.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-church-dashboard.php';
-// Include My Account menu injection and shortcode
-// require_once plugin_dir_path(__FILE__) . 'includes/menu-my-account.php'; // Disabled: menu link now managed via WordPress menus
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-my-account.php';
 require_once plugin_dir_path(__FILE__) . 'includes/enqueue-my-account.php';
 require_once plugin_dir_path(__FILE__) . 'includes/capabilities.php';
@@ -49,11 +54,13 @@ require_once plugin_dir_path(__FILE__) . 'includes/church-directory-grid.php';
 require_once plugin_dir_path(__FILE__) . 'includes/church-event-form.php';
 require_once plugin_dir_path(__FILE__) . 'includes/class-admin-bar-manager.php';
 require_once plugin_dir_path(__FILE__) . 'includes/ajax-handlers.php';
-
-// Include our ClearStream reminder scheduler and sender. This file adds a
-// weekly cron event that notifies church reporters and admins via SMS. It
-// must be loaded after user meta and other dependencies are defined.
-require_once plugin_dir_path(__FILE__) . 'includes/clearstream-reminders.php';
+require_once plugin_dir_path(__FILE__) . 'includes/shortcode-local-events.php';
+require_once plugin_dir_path(__FILE__) . 'includes/gravity-forms-church-autocomplete.php';
+require_once plugin_dir_path(__FILE__) . 'includes/user-approval-system.php';
+require_once plugin_dir_path(__FILE__) . 'includes/sms-reminders.php';
+require_once plugin_dir_path(__FILE__) . 'includes/shortcode-verify-phone.php';
+require_once plugin_dir_path(__FILE__) . 'includes/shortcode-user-roster.php';
+require_once plugin_dir_path(__FILE__) . 'includes/github-updater.php';
 
 // Import Admin Functions
 
@@ -206,7 +213,7 @@ add_action('wp_enqueue_scripts', 'car_enqueue_assets');
 function etndi_hide_admin_bar_for_non_admins() {
     if (is_user_logged_in()) {
         $user = wp_get_current_user();
-        $allowed_roles = ['administrator', 'district_admin'];
+        $allowed_roles = ['administrator', 'district_admin', 'district_church_admin'];
 
         // Only show admin bar for allowed roles
         if (!array_intersect($allowed_roles, (array) $user->roles)) {
@@ -247,3 +254,17 @@ function car_ensure_my_account_page() {
 
 // Register activation hook to create the My Account page
 register_activation_hook(__FILE__, 'car_ensure_my_account_page');
+
+// Add this temporarily to your functions.php or plugin
+add_action('admin_notices', function() {
+    if (isset($_GET['post']) && get_post_type($_GET['post']) === 'mec-events') {
+        $event_id = $_GET['post'];
+        $mec_data = get_post_meta($event_id, 'mec', true);
+        $mec_category = get_post_meta($event_id, 'mec_category', true);
+        
+        echo '<div class="notice notice-info"><h3>MEC Event Debug Info (Event ID: ' . $event_id . ')</h3>';
+        echo '<h4>mec_category meta:</h4><pre>' . print_r($mec_category, true) . '</pre>';
+        echo '<h4>mec data array:</h4><pre>' . print_r($mec_data, true) . '</pre>';
+        echo '</div>';
+    }
+});

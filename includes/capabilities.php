@@ -49,6 +49,28 @@ function car_add_custom_attendance_report_caps() {
         $district_role->remove_cap('delete_private_attendance_reports');
         $district_role->remove_cap('delete_published_attendance_reports');
     }
+
+    // District Church Admins — same caps as district_admin (no delete)
+    $dca_role = get_role('district_church_admin');
+    if ($dca_role) {
+        $dca_caps = [
+            'edit_attendance_report',
+            'read_attendance_report',
+            'edit_attendance_reports',
+            'edit_others_attendance_reports',
+            'publish_attendance_reports',
+            'read_private_attendance_reports',
+            'create_attendance_reports',
+        ];
+        foreach ($dca_caps as $cap) {
+            $dca_role->add_cap($cap);
+        }
+        $dca_role->remove_cap('delete_attendance_report');
+        $dca_role->remove_cap('delete_attendance_reports');
+        $dca_role->remove_cap('delete_others_attendance_reports');
+        $dca_role->remove_cap('delete_private_attendance_reports');
+        $dca_role->remove_cap('delete_published_attendance_reports');
+    }
 }
 add_action('init', 'car_add_custom_attendance_report_caps');
 
@@ -62,7 +84,7 @@ function car_restrict_attendance_report_deletion($allcaps, $caps, $args, $user) 
     if (isset($args[0]) && strpos($args[0], 'delete') !== false) {
         if (isset($args[2]) && get_post_type($args[2]) === 'attendance_report') {
             // Only administrators (super admins) can delete
-            if (!in_array('administrator', $user->roles)) {
+        if (!in_array('administrator', $user->roles)) {
                 // Remove all delete capabilities for this specific request
                 $allcaps['delete_attendance_report'] = false;
                 $allcaps['delete_attendance_reports'] = false;
