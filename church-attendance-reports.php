@@ -41,6 +41,8 @@ require_once plugin_dir_path(__FILE__) . 'includes/admin-columns.php';
 require_once plugin_dir_path(__FILE__) . 'includes/meta-display-box.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-report-detail.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-district-report.php';
+require_once plugin_dir_path(__FILE__) . 'includes/shortcode-district-dashboard-edit.php';
+require_once plugin_dir_path(__FILE__) . 'includes/district-reports-editor-menu-scheduler.php';
 require_once plugin_dir_path(__FILE__) . 'includes/access-control.php';
 require_once plugin_dir_path(__FILE__) . 'includes/menu-switch.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-church-dashboard.php';
