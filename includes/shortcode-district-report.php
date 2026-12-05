@@ -37,23 +37,49 @@ function car_render_district_report() {
         return ob_get_clean();
     }
 
-    // Determine which month to check based on current date
-    $current_day = (int) current_time('j');
-    
-    // Always check for previous month (the currently expected report)
-    $check_month = date('Y-m', strtotime('-1 month', current_time('timestamp')));
-    $check_month_name = date('F Y', strtotime($check_month . '-01'));
-    
-    if ($current_day <= 7) {
-        $period_label = __('due by the 8th', 'church-attendance-reports');
-    } else {
-        $period_label = __('past due (deadline was the 8th)', 'church-attendance-reports');
+    // Default month = the current reporting period (previous full month).
+    $current_day    = (int) current_time('j');
+    $default_month  = date('Y-m', strtotime('-1 month', current_time('timestamp')));
+
+    // Build a 24-month dropdown ending at the default month (most recent first).
+    $months = [];
+    $cursor = strtotime($default_month . '-01');
+    for ($i = 0; $i < 24; $i++) {
+        $months[date('Y-m', $cursor)] = date('F Y', $cursor);
+        $cursor = strtotime('-1 month', $cursor);
     }
 
-    echo '<div style="background-color: #e7f3ff; padding: 15px; margin-bottom: 20px; border-left: 4px solid #2196F3;">';
-    echo '<p><strong>' . esc_html__('Current Reporting Period:', 'church-attendance-reports') . '</strong> ';
+    // Selected month comes from ?month=YYYY-MM; fall back to the default.
+    $selected_month = isset($_GET['month']) ? sanitize_text_field(wp_unslash($_GET['month'])) : $default_month;
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $selected_month) || !isset($months[$selected_month])) {
+        $selected_month = $default_month;
+    }
+
+    $check_month      = $selected_month;
+    $check_month_name = date('F Y', strtotime($check_month . '-01'));
+    $is_default_month = ($check_month === $default_month);
+
+    if ($is_default_month) {
+        $period_label = $current_day <= 7
+            ? __('due by the 8th', 'church-attendance-reports')
+            : __('past due (deadline was the 8th)', 'church-attendance-reports');
+    } else {
+        $period_label = __('historical view', 'church-attendance-reports');
+    }
+
+    // Month picker + reporting-period banner.
+    echo '<div style="background-color: #e7f3ff; padding: 15px; margin-bottom: 20px; border-left: 4px solid #2196F3; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">';
+    echo '<form method="get" style="margin: 0;">';
+    echo '<label for="car-month-picker" style="font-weight: bold; margin-right: 8px;">' . esc_html__('Month:', 'church-attendance-reports') . '</label>';
+    echo '<select id="car-month-picker" name="month" onchange="this.form.submit()">';
+    foreach ($months as $val => $label) {
+        echo '<option value="' . esc_attr($val) . '"' . selected($val, $selected_month, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select>';
+    echo '</form>';
+    echo '<span><strong>' . esc_html__('Reporting Period:', 'church-attendance-reports') . '</strong> ';
     echo esc_html($check_month_name);
-    echo ' (' . esc_html($period_label) . ')</p>';
+    echo ' (' . esc_html($period_label) . ')</span>';
     echo '</div>';
 
     // Track missing and submitted churches
@@ -185,7 +211,6 @@ function car_render_district_report() {
         echo '<thead>';
         echo '<tr style="background-color: #f0f0f0;">';
         echo '<th data-sort="text" style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Church', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="month" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Month', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
         echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('In-Person', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
         echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Online', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
         echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Discipleship', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
@@ -200,14 +225,11 @@ function car_render_district_report() {
         echo '<tbody>';
 
         foreach ($submitted_churches as $church) {
-            $month_display = $church['report_month'] ? date_i18n('F Y', strtotime($church['report_month'] . '-01')) : __('Unknown', 'church-attendance-reports');
-            $month_sort    = $church['report_month'] ? $church['report_month'] . '-01' : '';
-            $date_display  = $church['date_reported'] ? date_i18n('M j, Y', strtotime($church['date_reported'])) : __('Unknown', 'church-attendance-reports');
-            $date_sort     = $church['date_reported'] ?: '';
+            $date_display = $church['date_reported'] ? date_i18n('M j, Y', strtotime($church['date_reported'])) : __('Unknown', 'church-attendance-reports');
+            $date_sort    = $church['date_reported'] ?: '';
 
             echo '<tr style="border-bottom: 1px solid #ddd;">';
             echo '<td style="padding: 10px;"><strong>' . esc_html($church['name']) . '</strong></td>';
-            echo '<td data-sort-value="' . esc_attr($month_sort) . '" style="padding: 10px; text-align: center;">' . esc_html($month_display) . '</td>';
             echo '<td style="padding: 10px; text-align: center;">' . esc_html($church['in_person']) . '</td>';
             echo '<td style="padding: 10px; text-align: center;">' . esc_html($church['online']) . '</td>';
             echo '<td style="padding: 10px; text-align: center;">' . esc_html($church['discipleship']) . '</td>';
@@ -226,7 +248,9 @@ function car_render_district_report() {
         // Client-side sorter: click a header to sort ascending, click again for descending.
         echo <<<'SORTER'
 <style>
-    #car-submitted-reports th { position: relative; user-select: none; vertical-align: middle; line-height: 1.3; }
+    #car-submitted-reports th,
+    #car-submitted-reports td { vertical-align: middle !important; line-height: 1.3 !important; }
+    #car-submitted-reports th { position: relative; user-select: none; }
     #car-submitted-reports th:hover { background-color: #e6e6e6; }
     #car-submitted-reports .car-sort-ind { display: inline-block; width: 0.9em; margin-left: 4px; opacity: 0.4; font-size: 0.85em; }
     #car-submitted-reports th.car-sort-asc  .car-sort-ind::after { content: '\25B2'; opacity: 1; }
