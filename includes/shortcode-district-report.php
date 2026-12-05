@@ -226,7 +226,7 @@ function car_render_district_report() {
         // Client-side sorter: click a header to sort ascending, click again for descending.
         echo <<<'SORTER'
 <style>
-    #car-submitted-reports th { position: relative; user-select: none; }
+    #car-submitted-reports th { position: relative; user-select: none; vertical-align: middle; line-height: 1.3; }
     #car-submitted-reports th:hover { background-color: #e6e6e6; }
     #car-submitted-reports .car-sort-ind { display: inline-block; width: 0.9em; margin-left: 4px; opacity: 0.4; font-size: 0.85em; }
     #car-submitted-reports th.car-sort-asc  .car-sort-ind::after { content: '\25B2'; opacity: 1; }
