@@ -1,14 +1,19 @@
 <?php
 /**
- * District Reports Editor — annual menu visibility.
+ * District Reports Editor — permanent menu entry.
  *
- * The editor page (District Reports Editor) is only used during the May
- * reconciliation window. We surface it as a sub-item under "District" in
- * the District Admin Menu and under "My Church" in the District Church
- * Admin Menu on May 1, and remove it on June 1, recurring annually via
- * WP-Cron.
+ * Nests "Reports Editor" under the "District" top-level item in both
+ * menus (the item linked to /district-dashboard/, page 1935):
+ *   - District Admin Menu (menu 18)
+ *   - District Church Admin Menu (menu 231)
  *
- * Site timezone: America/Chicago.
+ * Previously surfaced only in May via WP-Cron. District Church Admin
+ * (e.g. Mary Cobb) now needs year-round access to review and correct
+ * attendance reports across all churches, so the item is always present.
+ *
+ * On init we:
+ *   1. Clear any legacy show/hide cron events.
+ *   2. Ensure the nested menu item exists in each target menu (idempotent).
  */
 
 if (!defined('ABSPATH')) {
@@ -20,68 +25,34 @@ const ETNDI_DRE_PAGE_URL   = '/district-reports-editor/';
 const ETNDI_DRE_LINK_LABEL = 'Reports Editor';
 
 /**
- * Each entry: nav-menu term_id => the page ID of the menu item to nest
- * under. The parent menu item is resolved at runtime by matching object_id,
- * so a future rebuild of the parent doesn't break the nesting.
- *
- *   18  → District Admin Menu, nest under "District" (page 1935)
- *   231 → District Church Admin Menu, nest under "My Church" (page 1937)
+ * menu term_id => parent menu item's object_id (the page it points at).
+ * Both menus nest under the item linked to the District Dashboard page.
  */
 const ETNDI_DRE_MENU_PARENTS = [
     18  => 1935,
-    231 => 1937,
+    231 => 1935,
 ];
 
+// Legacy hook names, kept so we can clear any still-scheduled events.
 const ETNDI_DRE_SHOW_HOOK = 'etndi_dre_show_menu';
 const ETNDI_DRE_HIDE_HOOK = 'etndi_dre_hide_menu';
 
-/**
- * Add a 'yearly' cron schedule (WordPress doesn't ship with one).
- */
-add_filter('cron_schedules', function ($schedules) {
-    if (!isset($schedules['yearly'])) {
-        $schedules['yearly'] = [
-            'interval' => YEAR_IN_SECONDS,
-            'display'  => __('Once Yearly'),
-        ];
-    }
-    return $schedules;
-});
-
-/**
- * Next UTC timestamp for a given month/day at 00:05 in site timezone.
- * If that moment already passed this year, returns next year.
- */
-function etndi_dre_next_run($month, $day) {
-    $tz   = wp_timezone();
-    $now  = new DateTimeImmutable('now', $tz);
-    $year = (int) $now->format('Y');
-    $cand = new DateTimeImmutable(sprintf('%04d-%02d-%02d 00:05:00', $year, $month, $day), $tz);
-    if ($cand <= $now) {
-        $cand = $cand->modify('+1 year');
-    }
-    return $cand->getTimestamp();
-}
-
-/**
- * Ensure both annual events are scheduled. Idempotent.
- */
 add_action('init', function () {
-    if (!wp_next_scheduled(ETNDI_DRE_SHOW_HOOK)) {
-        wp_schedule_event(etndi_dre_next_run(5, 1), 'yearly', ETNDI_DRE_SHOW_HOOK);
-    }
-    if (!wp_next_scheduled(ETNDI_DRE_HIDE_HOOK)) {
-        wp_schedule_event(etndi_dre_next_run(6, 1), 'yearly', ETNDI_DRE_HIDE_HOOK);
-    }
+    // Clear legacy May/June cron schedule if present.
+    wp_clear_scheduled_hook(ETNDI_DRE_SHOW_HOOK);
+    wp_clear_scheduled_hook(ETNDI_DRE_HIDE_HOOK);
+
+    etndi_dre_ensure_menu_items();
 });
 
 /**
- * Show handler — add nested menu item to each target menu if missing.
+ * Ensure the Reports Editor menu item exists under its configured parent
+ * in each target menu. Idempotent — safe to run on every init.
  */
-function etndi_dre_show_menu_items() {
+function etndi_dre_ensure_menu_items() {
     foreach (ETNDI_DRE_MENU_PARENTS as $menu_id => $parent_object_id) {
         if (etndi_dre_find_menu_item($menu_id)) {
-            continue; // already present
+            continue;
         }
         $parent_item_id = etndi_dre_find_item_by_object($menu_id, $parent_object_id);
         wp_update_nav_menu_item($menu_id, 0, [
@@ -90,24 +61,11 @@ function etndi_dre_show_menu_items() {
             'menu-item-object-id' => ETNDI_DRE_PAGE_ID,
             'menu-item-type'      => 'post_type',
             'menu-item-status'    => 'publish',
-            'menu-item-parent-id' => $parent_item_id, // 0 if parent not found → top-level fallback
-            'menu-item-position'  => 0,               // append
+            'menu-item-parent-id' => $parent_item_id,
+            'menu-item-position'  => 0,
         ]);
     }
 }
-add_action(ETNDI_DRE_SHOW_HOOK, 'etndi_dre_show_menu_items');
-
-/**
- * Hide handler — remove our menu item from each target menu if present.
- */
-function etndi_dre_hide_menu_items() {
-    foreach (array_keys(ETNDI_DRE_MENU_PARENTS) as $menu_id) {
-        while (($item_id = etndi_dre_find_menu_item($menu_id)) !== 0) {
-            wp_delete_post($item_id, true);
-        }
-    }
-}
-add_action(ETNDI_DRE_HIDE_HOOK, 'etndi_dre_hide_menu_items');
 
 /**
  * Find existing menu item pointing at the editor page within $menu_id.
