@@ -210,16 +210,17 @@ function car_render_district_report() {
         echo '<table id="car-submitted-reports" class="car-sortable" style="width: 100%; border-collapse: collapse;">';
         echo '<thead>';
         echo '<tr style="background-color: #f0f0f0;">';
-        echo '<th data-sort="text" style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Church', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('In-Person', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Online', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Discipleship', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('ACL', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Baptisms', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Salvations', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('New Members', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="num" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Total', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
-        echo '<th data-sort="date" style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd; cursor: pointer;">' . esc_html__('Submitted', 'church-attendance-reports') . '<span class="car-sort-ind"></span></th>';
+        $th_base = 'padding: 10px; border-bottom: 2px solid #ddd; cursor: pointer; vertical-align: middle !important;';
+        echo '<th data-sort="text" style="' . $th_base . ' text-align: left;">'   . esc_html__('Church',       'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('In-Person',    'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('Online',       'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('Discipleship', 'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('ACL',          'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('Baptisms',     'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('Salvations',   'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('New Members',  'church-attendance-reports') . '</th>';
+        echo '<th data-sort="num"  style="' . $th_base . ' text-align: center;">' . esc_html__('Total',        'church-attendance-reports') . '</th>';
+        echo '<th data-sort="date" style="' . $th_base . ' text-align: center;">' . esc_html__('Submitted',    'church-attendance-reports') . '</th>';
         echo '</tr>';
         echo '</thead>';
         echo '<tbody>';
@@ -250,11 +251,10 @@ function car_render_district_report() {
 <style>
     #car-submitted-reports th,
     #car-submitted-reports td { vertical-align: middle !important; line-height: 1.3 !important; }
-    #car-submitted-reports th { position: relative; user-select: none; }
+    #car-submitted-reports th { position: relative; user-select: none; white-space: nowrap; }
     #car-submitted-reports th:hover { background-color: #e6e6e6; }
-    #car-submitted-reports .car-sort-ind { display: inline-block; width: 0.9em; margin-left: 4px; opacity: 0.4; font-size: 0.85em; }
-    #car-submitted-reports th.car-sort-asc  .car-sort-ind::after { content: '\25B2'; opacity: 1; }
-    #car-submitted-reports th.car-sort-desc .car-sort-ind::after { content: '\25BC'; opacity: 1; }
+    #car-submitted-reports th.car-sort-asc::after  { content: ' \25B2'; margin-left: 4px; font-size: 0.85em; }
+    #car-submitted-reports th.car-sort-desc::after { content: ' \25BC'; margin-left: 4px; font-size: 0.85em; }
 </style>
 <script>
 (function () {
