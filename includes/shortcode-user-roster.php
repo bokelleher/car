@@ -473,7 +473,7 @@ function car_user_roster_shortcode(): string {
                                 <div class="car-mobile"><?php echo esc_html( $row['mobile'] ); ?></div>
                             <?php endif; ?>
                             <?php if ( $row['sms_failure'] ) : ?>
-                                <span class="car-badge car-badge-sms-failed">SMS failed</span>
+                                <span class="car-badge car-badge-sms-failed">SMS <?php echo car_sms_is_blocked( $row['mobile'] ) ? 'stopped' : 'failed'; ?></span>
                                 <div class="car-sms-reason">
                                     <?php echo esc_html( car_sms_failure_reason( $row['sms_failure']['code'] ) . ' · ' . wp_date( 'M j, Y', $row['sms_failure']['time'] ) ); ?>
                                 </div>

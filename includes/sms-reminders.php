@@ -105,7 +105,7 @@ function car_render_sms_reminders_admin_page() {
                 $notice_class = 'notice notice-error';
                 $notice = __('No test phone number provided (and your user profile has no Mobile Phone set).', 'church-attendance-reports');
             } else {
-                $sent = car_twilio_send_sms($test_phone, __('Test message: SMS reminders are configured correctly for Church Attendance Reports.', 'church-attendance-reports'));
+                $sent = car_twilio_send_sms($test_phone, __('Test message: SMS reminders are configured correctly for Church Attendance Reports.', 'church-attendance-reports'), true);
                 if ($sent) {
                     $notice = sprintf(__('Test message sent to %s', 'church-attendance-reports'), esc_html($test_phone));
                 } else {
@@ -118,10 +118,11 @@ function car_render_sms_reminders_admin_page() {
         if ($action === 'run_all') {
             $report = car_send_sms_reminders(['mode' => 'all', 'return_report' => true]);
             $notice = sprintf(
-                __('Ran reminder job (ALL mode). Churches processed: %d. Messages attempted: %d. Errors: %d.', 'church-attendance-reports'),
+                __('Ran reminder job (ALL mode). Churches processed: %d. Messages attempted: %d. Errors: %d. Skipped after repeated failures: %d.', 'church-attendance-reports'),
                 (int)($report['churches'] ?? 0),
                 (int)($report['attempted'] ?? 0),
-                (int)($report['errors'] ?? 0)
+                (int)($report['errors'] ?? 0),
+                (int)($report['skipped'] ?? 0)
             );
             if (!empty($report['errors'])) {
                 $notice_class = 'notice notice-warning';
@@ -131,10 +132,11 @@ function car_render_sms_reminders_admin_page() {
         if ($action === 'run_delinquent') {
             $report = car_send_sms_reminders(['mode' => 'delinquent', 'return_report' => true]);
             $notice = sprintf(
-                __('Ran reminder job (DELINQUENT mode). Churches processed: %d. Messages attempted: %d. Errors: %d.', 'church-attendance-reports'),
+                __('Ran reminder job (DELINQUENT mode). Churches processed: %d. Messages attempted: %d. Errors: %d. Skipped after repeated failures: %d.', 'church-attendance-reports'),
                 (int)($report['churches'] ?? 0),
                 (int)($report['attempted'] ?? 0),
-                (int)($report['errors'] ?? 0)
+                (int)($report['errors'] ?? 0),
+                (int)($report['skipped'] ?? 0)
             );
             if (!empty($report['errors'])) {
                 $notice_class = 'notice notice-warning';
@@ -197,6 +199,7 @@ function car_send_sms_reminders($opts = []) {
         'churches'   => 0,
         'attempted'  => 0,
         'errors'     => 0,
+        'skipped'    => 0,
         'error_list' => [],
     ];
 
@@ -304,6 +307,10 @@ function car_send_sms_reminders($opts = []) {
 
         // Send message to each recipient via Twilio
         foreach ($recipients as $phone => $info) {
+            if (car_sms_is_blocked($phone)) {
+                $report['skipped']++;
+                continue;
+            }
             $report['attempted']++;
             $sent = car_twilio_send_sms($phone, $body);
             if (!$sent) {

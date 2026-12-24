@@ -989,9 +989,15 @@ function car_twilio_check_verification($phone, $code) {
  * 
  * @param string $phone Phone number in E.164 format
  * @param string $message Message to send
+ * @param bool $force Send even if the number is blocked after repeated failures
  * @return bool Success status
  */
-function car_twilio_send_sms($phone, $message) {
+function car_twilio_send_sms($phone, $message, $force = false) {
+    if (!$force && car_sms_is_blocked($phone)) {
+        error_log("CAR Twilio SMS: Skipped {$phone} after repeated delivery failures");
+        return false;
+    }
+
     $account_sid = get_option('twilio_account_sid');
     $auth_token = get_option('twilio_auth_token');
     $from_number = get_option('twilio_phone_number');

@@ -281,7 +281,7 @@ function car_render_user_roster() {
                         <?php endif; ?>
                         <?php if ($row['sms_failure']): ?>
                             <br><span style="display:inline-block;margin-top:5px;padding:3px 10px;border-radius:12px;
-                                             font-size:12px;font-weight:600;background:#fee2e2;color:#991b1b;">SMS failed</span>
+                                             font-size:12px;font-weight:600;background:#fee2e2;color:#991b1b;">SMS <?php echo car_sms_is_blocked( $row['mobile'] ) ? 'stopped' : 'failed'; ?></span>
                             <br><span style="font-size:12px;color:#991b1b;">
                                 <?php echo esc_html(car_sms_failure_reason($row['sms_failure']['code']) . ' · ' . wp_date('M j, Y', $row['sms_failure']['time'])); ?>
                             </span>
