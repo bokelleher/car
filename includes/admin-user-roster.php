@@ -48,6 +48,7 @@ function car_render_user_roster() {
     $filter_role   = isset($_GET['filter_role'])   ? sanitize_text_field($_GET['filter_role'])   : '';
     $filter_church = isset($_GET['filter_church']) ? intval($_GET['filter_church'])               : 0;
     $filter_status = isset($_GET['filter_status']) ? sanitize_text_field($_GET['filter_status']) : '';
+    $filter_sms    = isset($_GET['filter_sms']) && $_GET['filter_sms'] === 'failed';
     $search        = isset($_GET['s'])             ? sanitize_text_field($_GET['s'])              : '';
     $orderby       = isset($_GET['orderby'])       ? sanitize_text_field($_GET['orderby'])        : 'display_name';
     $order         = (isset($_GET['order']) && strtolower($_GET['order']) === 'desc') ? 'desc' : 'asc';
@@ -117,9 +118,14 @@ function car_render_user_roster() {
             'church_name' => $church_name,
             'approval'    => $approval,
             'mobile'      => $mobile,
+            'sms_failure' => car_sms_get_failure($mobile),
             'role_slug'   => $user_role,
             'role_label'  => $role_labels[$user_role] ?? implode(', ', $user->roles),
         ];
+    }
+
+    if ($filter_sms) {
+        $enriched = array_values(array_filter($enriched, fn($r) => $r['sms_failure']));
     }
 
     // ── PHP-side sort for role / church / status ──────────────────────────────
@@ -142,6 +148,7 @@ function car_render_user_roster() {
         'filter_role'   => $filter_role,
         'filter_church' => $filter_church ?: '',
         'filter_status' => $filter_status,
+        'filter_sms'    => $filter_sms ? 'failed' : '',
         's'             => $search,
     ]);
 
@@ -269,6 +276,13 @@ function car_render_user_roster() {
                         <?php if ($row['mobile']): ?>
                             <br><span style="font-size:12px;color:#888;"><?php echo esc_html($row['mobile']); ?></span>
                         <?php endif; ?>
+                        <?php if ($row['sms_failure']): ?>
+                            <br><span style="display:inline-block;margin-top:5px;padding:3px 10px;border-radius:12px;
+                                             font-size:12px;font-weight:600;background:#fee2e2;color:#991b1b;">SMS failed</span>
+                            <br><span style="font-size:12px;color:#991b1b;">
+                                <?php echo esc_html(car_sms_failure_reason($row['sms_failure']['code']) . ' · ' . wp_date('M j, Y', $row['sms_failure']['time'])); ?>
+                            </span>
+                        <?php endif; ?>
                     </td>
 
                     <td style="padding:11px 16px;font-size:13px;">
@@ -318,8 +332,9 @@ function car_render_user_roster() {
         <?php
             $no_church_count = count(array_filter($enriched, fn($r) => empty($r['church_name'])));
             $pending_count   = count(array_filter($enriched, fn($r) => $r['approval'] === 'pending'));
+            $sms_failed_count = count(array_filter($enriched, fn($r) => $r['sms_failure']));
         ?>
-        <?php if ($no_church_count || $pending_count): ?>
+        <?php if ($no_church_count || $pending_count || $sms_failed_count): ?>
         <div style="margin-top:16px;padding:12px 16px;background:#fff8e1;
                     border-left:4px solid #f59e0b;border-radius:4px;font-size:13px;">
             <?php if ($no_church_count): ?>
@@ -330,6 +345,11 @@ function car_render_user_roster() {
             <?php if ($pending_count): ?>
                 <strong>🕐 <?php echo $pending_count; ?> user<?php echo $pending_count !== 1 ? 's' : ''; ?> pending approval</strong>
                 — <a href="<?php echo esc_url(admin_url('edit.php?post_type=attendance_report&page=car-approve-users')); ?>">Review them</a>
+            <?php endif; ?>
+            <?php if ($sms_failed_count): ?>
+                <?php if ($no_church_count || $pending_count) echo ' &nbsp;|&nbsp; '; ?>
+                <strong><?php echo $sms_failed_count; ?> user<?php echo $sms_failed_count !== 1 ? 's' : ''; ?> with failed SMS delivery</strong>
+                — <a href="<?php echo esc_url(add_query_arg(['filter_sms' => 'failed'], $base_url)); ?>">View them</a>
             <?php endif; ?>
         </div>
         <?php endif; ?>
