@@ -124,6 +124,9 @@ function car_render_user_roster() {
         ];
     }
 
+    if ($filter_church === -1) {
+        $enriched = array_values(array_filter($enriched, fn($r) => empty($r['church_name'])));
+    }
     if ($filter_sms) {
         $enriched = array_values(array_filter($enriched, fn($r) => $r['sms_failure']));
     }
