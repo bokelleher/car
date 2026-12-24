@@ -50,6 +50,7 @@ function car_user_roster_shortcode(): string {
     $filter_role   = isset( $_GET['filter_role'] )   ? sanitize_text_field( $_GET['filter_role'] )   : '';
     $filter_church = isset( $_GET['filter_church'] ) ? intval( $_GET['filter_church'] )              : 0;
     $filter_status = isset( $_GET['filter_status'] ) ? sanitize_text_field( $_GET['filter_status'] ) : '';
+    $filter_sms    = isset( $_GET['filter_sms'] ) && $_GET['filter_sms'] === 'failed';
     $search        = isset( $_GET['s'] )             ? sanitize_text_field( $_GET['s'] )             : '';
     $orderby       = isset( $_GET['orderby'] )       ? sanitize_text_field( $_GET['orderby'] )       : 'display_name';
     $order         = ( isset( $_GET['order'] ) && strtolower( $_GET['order'] ) === 'desc' ) ? 'desc' : 'asc';
@@ -117,9 +118,14 @@ function car_user_roster_shortcode(): string {
             'church_name' => $church_name,
             'approval'    => $approval,
             'mobile'      => $mobile,
+            'sms_failure' => car_sms_get_failure( $mobile ),
             'role_slug'   => $user_role,
             'role_label'  => $role_labels[ $user_role ] ?? implode( ', ', $user->roles ),
         ];
+    }
+
+    if ( $filter_sms ) {
+        $enriched = array_values( array_filter( $enriched, fn( $r ) => $r['sms_failure'] ) );
     }
 
     // ── PHP sort ──────────────────────────────────────────────────────────────
@@ -144,6 +150,7 @@ function car_user_roster_shortcode(): string {
         'filter_role'   => $filter_role,
         'filter_church' => $filter_church ?: '',
         'filter_status' => $filter_status,
+        'filter_sms'    => $filter_sms ? 'failed' : '',
         's'             => $search,
     ] );
 
@@ -162,6 +169,7 @@ function car_user_roster_shortcode(): string {
     $user_count     = count( $enriched );
     $no_church_count = count( array_filter( $enriched, fn( $r ) => empty( $r['church_name'] ) ) );
     $pending_count   = count( array_filter( $enriched, fn( $r ) => $r['approval'] === 'pending' ) );
+    $sms_failed_count = count( array_filter( $enriched, fn( $r ) => $r['sms_failure'] ) );
 
     // ── Output ────────────────────────────────────────────────────────────────
     ob_start();
@@ -322,6 +330,8 @@ function car_user_roster_shortcode(): string {
             .car-badge-status-pending  { background: #fef9c3; color: #854d0e; }
             .car-badge-status-rejected { background: #fee2e2; color: #991b1b; }
             .car-badge-status-empty    { background: #f3f4f6; color: #6b7280; }
+            .car-badge-sms-failed { background: #fee2e2; color: #991b1b; margin-top: 5px; }
+            .car-sms-reason { font-size: 11.5px; color: #991b1b; margin-top: 3px; }
             .car-no-church { color: #b45309; font-style: italic; font-size: 13px; }
 
             .car-cell-registered { color: #64748b; font-size: 12px; white-space: nowrap; }
@@ -459,6 +469,12 @@ function car_user_roster_shortcode(): string {
                             <?php if ( $row['mobile'] ) : ?>
                                 <div class="car-mobile"><?php echo esc_html( $row['mobile'] ); ?></div>
                             <?php endif; ?>
+                            <?php if ( $row['sms_failure'] ) : ?>
+                                <span class="car-badge car-badge-sms-failed">SMS failed</span>
+                                <div class="car-sms-reason">
+                                    <?php echo esc_html( car_sms_failure_reason( $row['sms_failure']['code'] ) . ' · ' . wp_date( 'M j, Y', $row['sms_failure']['time'] ) ); ?>
+                                </div>
+                            <?php endif; ?>
                         </td>
 
                         <td class="car-cell-email">
@@ -501,7 +517,7 @@ function car_user_roster_shortcode(): string {
             </table>
         </div>
 
-        <?php if ( $no_church_count || $pending_count ) : ?>
+        <?php if ( $no_church_count || $pending_count || $sms_failed_count ) : ?>
         <div class="car-roster-alert">
             <?php if ( $no_church_count ) : ?>
                 <strong>⚠ <?php echo $no_church_count; ?> user<?php echo $no_church_count !== 1 ? 's' : ''; ?> with no church assigned</strong>
@@ -511,6 +527,11 @@ function car_user_roster_shortcode(): string {
             <?php if ( $pending_count ) : ?>
                 <strong>🕐 <?php echo $pending_count; ?> user<?php echo $pending_count !== 1 ? 's' : ''; ?> pending approval</strong>
                 — <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=attendance_report&page=car-approve-users' ) ); ?>">Review in admin</a>
+            <?php endif; ?>
+            <?php if ( $sms_failed_count ) : ?>
+                <?php if ( $no_church_count || $pending_count ) echo ' &nbsp;|&nbsp; '; ?>
+                <strong><?php echo $sms_failed_count; ?> user<?php echo $sms_failed_count !== 1 ? 's' : ''; ?> with failed SMS delivery</strong>
+                — <a href="<?php echo esc_url( add_query_arg( [ 'filter_sms' => 'failed' ], $base_url ) ); ?>">View them</a>
             <?php endif; ?>
         </div>
         <?php endif; ?>

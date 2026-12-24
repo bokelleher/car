@@ -60,6 +60,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/shortcode-local-events.php';
 require_once plugin_dir_path(__FILE__) . 'includes/gravity-forms-church-autocomplete.php';
 require_once plugin_dir_path(__FILE__) . 'includes/user-approval-system.php';
 require_once plugin_dir_path(__FILE__) . 'includes/sms-reminders.php';
+require_once plugin_dir_path(__FILE__) . 'includes/sms-delivery-status.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-verify-phone.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode-user-roster.php';
 require_once plugin_dir_path(__FILE__) . 'includes/github-updater.php';

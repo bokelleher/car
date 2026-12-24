@@ -1033,5 +1033,6 @@ function car_twilio_send_sms($phone, $message) {
     $body = json_decode(wp_remote_retrieve_body($response), true);
     $error_message = isset($body['message']) ? $body['message'] : 'Unknown error';
     error_log("CAR Twilio SMS: Send failed - {$error_message}");
+    car_sms_record_rejection($phone, (int) ($body['code'] ?? 0));
     return false;
 }
